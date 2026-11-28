@@ -1,5 +1,4 @@
 """Offline tests for pyequity.processing.adjust (no internet needed)."""
-import copy
 import json
 import logging
 import warnings

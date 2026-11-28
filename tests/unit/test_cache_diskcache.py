@@ -229,7 +229,9 @@ def test_empty_fetch_not_recorded_and_retried(dc):
 def test_empty_new_span_keeps_cached_rows_and_coverage(dc):
     f = FakeEquity()
     get(dc, f, "2025-01-01", "2025-01-10")
-    g = lambda a, b: empty_frame("equity")
+    def g(a, b):
+        return empty_frame("equity")
+
     out = get(dc, g, "2025-01-01", "2025-01-20")
     assert dates(out) == dates(FakeEquity()("2025-01-01", "2025-01-10"))
     assert dc._store.covered("equity", c.make_key(ID), NOW0) == [

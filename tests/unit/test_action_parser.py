@@ -87,7 +87,8 @@ def test_rights_two_tranches_need_review_and_give_no_numbers():
 
 @pytest.mark.parametrize("text,split", [
     ("Bonus 1:1 / Face Value Split From Rs.10/- To Re.1/-", (10, 1)),               # TITAN 2011
-    (" Bonus 1:1/Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share", (10, 2)),  # BAJFINANCE 2016
+    (" Bonus 1:1/Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share",
+     (10, 2)),  # BAJFINANCE 2016
 ])
 def test_bonus_and_split_in_one_description_keep_both_parts(text, split):
     check(text, "BONUS|SPLIT", "ok", bonus=(1, 1), split=split)

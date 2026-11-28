@@ -23,7 +23,7 @@ from pyequity.connectors.indices import (
     list_indices,
 )
 from pyequity.processing.normalize import validate
-from pyequity.schema import SCHEMAS, empty_frame
+from pyequity.schema import SCHEMAS
 
 LOGGER = "pyequity.connectors.indices"
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"

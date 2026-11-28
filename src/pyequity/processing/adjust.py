@@ -412,8 +412,9 @@ def adjust_prices(prices: pd.DataFrame, actions: pd.DataFrame) -> pd.DataFrame:
         A new frame with the same index, row order and columns. OHLC are
         multiplied by the cumulative factor (float64, unrounded); volume is
         divided by it and rounded to int64 (half to even); date is
-        datetime64[ns]; trades is int64; symbol and source are object dtype. Rows on or after the last applicable ex-date are
-        unchanged. If ``actions`` has no rows or no columns the prices are
+        datetime64[ns]; trades is int64; symbol and source are object dtype.
+        Rows on or after the last applicable ex-date are unchanged. If
+        ``actions`` has no rows or no columns the prices are
         returned unchanged (a copy). If a required column is missing, returns
         ``empty_frame("equity")`` and logs an error.
 

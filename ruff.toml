@@ -1,0 +1,56 @@
+# Linting for PyEquity.
+#
+# Run from the repository root:
+#     pip install ruff
+#     ruff check .
+#
+# Fixes are made by hand. Do not run "ruff check --fix" over the whole repo: it
+# would rewrite files owned by other members, and ruff marks some of its fixes
+# unsafe (removing an import can drop a side effect).
+#
+# VERIFIED WITH: ruff 0.9.10, 0.12.12 and 0.17.6 (same findings, except that
+# the syntax-error check listed below needs a recent ruff).
+
+# The lowest Python the project declares in pyproject.toml (requires-python >= 3.9).
+# mypy.ini type-checks against 3.11 on purpose; this file guards the declared minimum.
+target-version = "py39"
+
+# At 100 columns ruff reports 92 long lines, at 120 only 4. 120 avoids rewrapping
+# code that belongs to other members.
+line-length = 120
+
+[lint]
+select = ["E", "F", "W", "B"]
+
+# Ignored on purpose:
+#   W292  Missing newline at end of file. 47 files lack one, across every owner's
+#         files. Purely cosmetic; fixing it would touch all of them. Better done
+#         once, repo-wide, by agreement.
+#   B905  zip() without strict=. strict= only exists from Python 3.10, so adding it
+#         would break the declared 3.9 minimum. (Ruff only applies this rule when
+#         the target is 3.10 or newer; kept here so raising the target later does
+#         not silently turn it on.)
+# Not selected: I (import sorting). 27 files would change, across every owner's
+# files. To be adopted later as one repo-wide change if the team wants it.
+ignore = ["W292", "B905"]
+
+[lint.per-file-ignores]
+# api/__init__.py re-exports names on purpose; an unused-import warning is wrong there.
+"__init__.py" = ["F401"]
+
+# KNOWN RESIDUAL FINDINGS (43 in 10 files). All are in files owned by Member A or
+# Member B and are reported to them, not suppressed here:
+#   tools/capture_fixtures_step1b.py   1  invalid syntax: an f-string reuses its own
+#         quote character (line 94). This is a SyntaxError on Python < 3.12, which
+#         includes the declared minimum 3.9 and 3.11. Detected only by recent ruff.
+#   connectors/sebi.py                 3  B023: a lambda uses loop variables. Safe
+#         today because it is called in the same iteration; fragile if that changes.
+#   connectors/bse.py                  1  E501
+#   tests/unit/test_amfi.py            3  E501, F401 x2
+#   tests/unit/test_reliability.py     1  B017: pytest.raises(Exception) is too broad
+#   tests/unit/test_reliability_wiring.py 1  F401
+#   tests/unit/test_step1b_offline.py  1  E741: ambiguous variable name
+#   tests/live/test_live_connectors.py 24  F401 x2, F541 x22
+#   demo/demo_showcase.py              7  F401 x2, F541 x4, W291
+#   tools/build_symbol_map.py          1  E402
+# Any finding beyond these 43 is new and should be fixed or discussed.

@@ -209,8 +209,8 @@ def _parse_bound(value: Optional[str], name: str) -> Optional[pd.Timestamp]:
         return None
     try:
         return pd.Timestamp(datetime.strptime(value, "%Y-%m-%d"))
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be a YYYY-MM-DD string, got {value!r}")
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a YYYY-MM-DD string, got {value!r}") from exc
 
 
 def _coerce(series: pd.Series, dtype: str, label: str) -> pd.Series:
