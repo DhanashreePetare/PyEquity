@@ -67,7 +67,7 @@ import logging
 import warnings
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 import numpy as np
 import pandas as pd
@@ -230,7 +230,8 @@ def _prepare(actions: pd.DataFrame) -> _Prepared:
 
     columns = [c for c in (*_REQUIRED_ACTION_COLUMNS, "action_detail", *_NUMERIC_ACTION_COLUMNS)
                if c in actions.columns]
-    rows = actions[list(dict.fromkeys(columns))].to_dict("records")
+    # the selected columns are all named by str, so the keys really are str
+    rows = cast(List[Dict[str, Any]], actions[list(dict.fromkeys(columns))].to_dict("records"))
 
     prepared = _Prepared(events={}, undated=[], symbols_seen=set())
     seen: set = set()
@@ -480,7 +481,7 @@ def adjust_prices(prices: pd.DataFrame, actions: pd.DataFrame) -> pd.DataFrame:
     for symbol in sorted(set(symbols) - {""}):
         positions = np.flatnonzero(symbols == symbol)
         symbol_days = day[positions]
-        first, last = symbol_days.min(), symbol_days.max()
+        first, last = np.min(symbol_days), np.max(symbol_days)
         events = prepared.events.get(symbol, [])
         active: List[_Event] = []
         for event in events:
