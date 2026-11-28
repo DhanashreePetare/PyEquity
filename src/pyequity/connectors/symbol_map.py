@@ -2301,21 +2301,31 @@ SYMBOL_TO_BSE = {
 
 def get_bse_code(symbol: str) -> str:
     """
-    Convert an NSE symbol to its BSE scripcode.
+    Convert an NSE stock symbol to its BSE scripcode.
 
     Args:
-        symbol: NSE stock symbol, e.g. "RELIANCE" (case-insensitive)
+        symbol: NSE stock symbol, e.g. "RELIANCE" (case-insensitive).
 
     Returns:
-        BSE scripcode as a string, e.g. "500325"
+        BSE scripcode as a six-digit string.
 
     Raises:
-        ValueError: if the symbol is not yet mapped
+        ValueError: If the input is invalid or the symbol is not mapped.
     """
-    code = SYMBOL_TO_BSE.get(symbol.upper())
+    if not isinstance(symbol, str):
+        raise ValueError("NSE symbol must be a non-empty string")
+
+    normalized_symbol = symbol.strip().upper()
+
+    if not normalized_symbol:
+        raise ValueError("NSE symbol must be a non-empty string")
+
+    code = SYMBOL_TO_BSE.get(normalized_symbol)
+
     if not code:
         raise ValueError(
-            f"BSE scripcode not found for symbol: {symbol}. "
-            f"Add it to connectors/symbol_map.py"
+            f"BSE scripcode not found for symbol: {normalized_symbol}. "
+            "Add it to connectors/symbol_map.py"
         )
+
     return code

@@ -37,13 +37,55 @@ print(f"NSE EQ: {len(nse)} | BSE rows: {len(bse)} | matched: {len(m)} | ambiguou
 if len(amb):
     print(amb[["symbol", "code", "isin"]].to_string(index=False))
 
-# Safety check: the 15 mappings we already use must be unchanged.
-from pyequity.connectors.symbol_map import SYMBOL_TO_BSE as OLD
-new = dict(zip(m["symbol"], m["code"]))
-for s, c in OLD.items():
-    if new.get(s) != c:
-        print(f"MISMATCH for {s}: old={c} new={new.get(s)}")
 
-lines = ["SYMBOL_TO_BSE = {"] + [f'    "{s}": "{c}",' for s, c in new.items()] + ["}"]
-open("generated_map.txt", "w").write("\n".join(lines))
+# Safety check: existing mappings must not silently change or disappear.
+from pyequity.connectors.symbol_map import SYMBOL_TO_BSE as OLD
+
+new = dict(zip(m["symbol"], m["code"]))
+
+# A conflicting code for an existing symbol is unsafe.
+mismatches = [
+    (symbol, old_code, new[symbol])
+    for symbol, old_code in OLD.items()
+    if symbol in new and new[symbol] != old_code
+]
+
+if mismatches:
+    print(
+        f"ERROR: {len(mismatches)} existing mappings have changed. "
+        "Map generation aborted."
+    )
+    for symbol, old_code, new_code in mismatches:
+        print(
+            f"MISMATCH for {symbol}: "
+            f"old={old_code}, new={new_code}"
+        )
+    sys.exit(1)
+
+# Preserve existing mappings absent from the sampled source files.
+missing = [
+    symbol for symbol in OLD
+    if symbol not in new
+]
+
+for symbol in missing:
+    new[symbol] = OLD[symbol]
+
+if missing:
+    print(
+        f"WARNING: Preserved {len(missing)} existing mappings "
+        "not found in the sampled source files."
+    )
+
+new = dict(sorted(new.items()))
+
+lines = ["SYMBOL_TO_BSE = {"] + [
+    f'    "{symbol}": "{code}",'
+    for symbol, code in new.items()
+] + ["}"]
+
+with open("generated_map.txt", "w", encoding="utf-8") as file:
+    file.write("\n".join(lines) + "\n")
+
+print(f"Successfully generated {len(new)} symbol mappings.")
 print("written generated_map.txt")
