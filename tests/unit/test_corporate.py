@@ -11,7 +11,7 @@ import requests
 from pyequity.connectors import corporate
 from pyequity.connectors.corporate import extract_action_type, fetch_corporate_actions
 from pyequity.processing.normalize import normalize, validate
-from pyequity.schema import SCHEMAS, columns_of, empty_frame
+from pyequity.schema import SCHEMAS, columns_of
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "corporate_actions_reliance.json"
 LOGGER = "pyequity.connectors.corporate"

@@ -91,8 +91,11 @@ def _retry_after_seconds(exc: BaseException) -> Optional[float]:
     """Read a numeric ``Retry-After`` header from an HTTP error, if present."""
     response = getattr(exc, "response", None)
     headers = getattr(response, "headers", None) or {}
+    value = headers.get("Retry-After")
+    if value is None:
+        return None
     try:
-        return max(0.0, float(headers.get("Retry-After")))
+        return max(0.0, float(value))
     except (TypeError, ValueError):
         return None
 

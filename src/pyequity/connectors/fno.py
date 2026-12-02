@@ -339,10 +339,11 @@ def fetch_fno_outcome(symbol: str, from_date: str, to_date: str,
 
     strike = ""
     if strike_price is not None:
-        strike = _format_strike(strike_price)
-        if strike is None:
+        formatted_strike = _format_strike(strike_price)
+        if formatted_strike is None:
             logger.error(f"[FNO] Invalid strike_price {strike_price!r}")
             return _failed(f"invalid strike_price {strike_price!r}")
+        strike = formatted_strike
 
     if is_option and (not opt or not strike):
         logger.error(
@@ -356,12 +357,13 @@ def fetch_fno_outcome(symbol: str, from_date: str, to_date: str,
 
     expiry = ""
     if expiry_date is not None:
-        expiry = _to_nse_expiry(expiry_date)
-        if expiry is None:
+        formatted_expiry = _to_nse_expiry(expiry_date)
+        if formatted_expiry is None:
             logger.error(f"[FNO] Invalid expiry_date {expiry_date!r}. "
                          f"Use YYYY-MM-DD or e.g. 27-Oct-2026")
             return _failed(f"invalid expiry_date {expiry_date!r}, "
                            f"use YYYY-MM-DD or e.g. 27-Oct-2026")
+        expiry = formatted_expiry
 
     logger.info(f"[FNO] Fetching {symbol} ({instrument}) "
                 f"from {from_date} to {to_date}...")
@@ -384,7 +386,9 @@ def fetch_fno_outcome(symbol: str, from_date: str, to_date: str,
         if part is None:
             logger.error(f"[FNO] {symbol}: result could not be guaranteed "
                          f"complete, returning no data.")
-            return _failed(state.get("reason", "result could not be guaranteed complete"))
+            reason = state.get("reason")
+            return _failed(reason if isinstance(reason, str)
+                           else "result could not be guaranteed complete")
         frames.extend(part)
         chunk_start = chunk_end + timedelta(days=1)
 

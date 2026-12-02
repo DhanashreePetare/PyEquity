@@ -188,7 +188,9 @@ def fetch_corporate_actions_outcome(symbol: str, from_date: Optional[str] = None
 
         # Keep only rows for the requested symbol (the API symbol is kept as is).
         api_symbol = raw["symbol"].where(raw["symbol"].notna(), symbol)
-        api_symbol = api_symbol.astype(str).str.strip().str.upper()
+        # astype("str"), not astype(str): the same result, but with NumPy 1.x mypy infers
+        # Series[bool] for astype(str) and rejects .str on it (see mypy.ini).
+        api_symbol = api_symbol.astype("str").str.strip().str.upper()
         wrong = ~(api_symbol == symbol)
         if wrong.any():
             logger.warning(f"[Corporate] Dropped {int(wrong.sum())} row(s) that "
@@ -201,7 +203,8 @@ def fetch_corporate_actions_outcome(symbol: str, from_date: Optional[str] = None
         api_symbol = api_symbol.reset_index(drop=True)
 
         ex_date = _to_dates(raw["exDate"])
-        lost = ex_date.isna() & ~raw["exDate"].astype(str).str.strip().isin(["", "-", "None", "nan"])
+        # astype("str"): see the note above.
+        lost = ex_date.isna() & ~raw["exDate"].astype("str").str.strip().isin(["", "-", "None", "nan"])
         if lost.any():
             logger.warning(f"[Corporate] {int(lost.sum())} ex-date value(s) could "
                            f"not be parsed and became NaT")
