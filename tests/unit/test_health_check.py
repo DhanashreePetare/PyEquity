@@ -16,6 +16,7 @@ import requests
 
 from pyequity.connectors import bse, corporate, fno, indices, nse, sebi
 from pyequity.reliability.rate_limiter import RateLimiter
+import pyequity.connectors._session_utils as session_utils
 
 HC_PATH = Path(__file__).resolve().parents[2] / "tools" / "health_check.py"
 _spec = importlib.util.spec_from_file_location("health_check", HC_PATH)
@@ -69,10 +70,14 @@ class FakeSession:
 
     def __init__(self, serve, name="session"):
         self.serve, self.name, self.calls = serve, name, []
+        self.closed = False
 
     def get(self, url, params=None, timeout=None, stream=False):
         self.calls.append({"url": url, "params": params, "timeout": timeout, "stream": stream})
         return self.serve(url, params)
+
+    def close(self):
+        self.closed = True
 
 
 def probes():
@@ -104,7 +109,7 @@ def run_all(selected=None, skipped=None, nse_factory=None, bse_factory=None, csv
                 "csv": FakeSession(serve, "csv"), "bse": FakeSession(serve, "bse")}
     made = []
 
-    def default_nse(symbol=None):
+    def default_nse(symbol=None, timeout=15):
         made.append(symbol)
         return sessions["symbol" if symbol else "generic"]
 
@@ -297,6 +302,9 @@ def test_all_healthy_gives_exit_zero_and_one_session_per_kind():
     assert sessions["bse"].calls[0]["url"].startswith(hc.BSE_PRICE_URL)
     assert sessions["csv"].calls[0]["url"] == sebi._BULK_CSV_URLS[0]
 
+def test_all_created_sessions_are_closed_after_checks():
+    _, sessions, _ = run_all()
+    assert all(session.closed for session in sessions.values())
 
 def test_one_request_per_endpoint_and_none_repeated():
     _, sessions, _ = run_all()
@@ -304,7 +312,7 @@ def test_one_request_per_endpoint_and_none_repeated():
 
 
 def test_a_failed_nse_warmup_skips_nse_probes_but_bse_and_csv_still_run():
-    def failing_nse(symbol=None):
+    def failing_nse(symbol=None, timeout=15):
         raise requests.ConnectTimeout("slow")
 
     results, sessions, _ = run_all(nse_factory=failing_nse)
@@ -317,7 +325,7 @@ def test_a_failed_nse_warmup_skips_nse_probes_but_bse_and_csv_still_run():
 
 
 def test_only_the_quote_page_session_failing_skips_just_the_equity_probe():
-    def nse_factory(symbol=None):
+    def nse_factory(symbol=None, timeout=15):
         if symbol:
             raise requests.ConnectionError("x")
         return FakeSession(valid_server)
@@ -440,3 +448,70 @@ def test_script_never_calls_fetch_functions_or_writes_files():
     assert not {"to_csv", "write", "write_text", "write_bytes", "DiskCache"} & (names | attrs)
     imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
     assert not {"get_default_cache", "DiskCache"} & imported
+
+
+@pytest.mark.parametrize("body", [
+    b'{"StockData": "invalid"}',
+    b'{"StockData": 123}',
+    b'{"StockData": {}}',
+    b'{"StockData": false}',
+])
+def test_bse_rejects_invalid_stockdata_types(body):
+    assert hc.check_bse(body) == (False, "StockData is not a list or null")
+
+def test_nse_session_factory_uses_configured_timeout(monkeypatch):
+    class FakeRequestsSession:
+        def __init__(self):
+            self.headers = {}
+            self.timeouts = []
+            self.closed = False
+
+        def get(self, url, timeout=None):
+            self.timeouts.append(timeout)
+
+        def close(self):
+            self.closed = True
+
+    fake_session = FakeRequestsSession()
+
+    monkeypatch.setattr(
+        session_utils.requests,
+        "Session",
+        lambda: fake_session,
+    )
+    monkeypatch.setattr(session_utils.time, "sleep", lambda _: None)
+
+    session = session_utils.create_nse_session(
+        "RELIANCE",
+        timeout=2.5,
+    )
+
+    assert session is fake_session
+    assert fake_session.timeouts == [2.5, 2.5]
+    assert fake_session.closed is False
+
+
+def test_nse_session_factory_closes_session_when_warmup_fails(monkeypatch):
+    class FakeRequestsSession:
+        def __init__(self):
+            self.headers = {}
+            self.closed = False
+
+        def get(self, url, timeout=None):
+            raise RuntimeError("warmup failed")
+
+        def close(self):
+            self.closed = True
+
+    fake_session = FakeRequestsSession()
+
+    monkeypatch.setattr(
+        session_utils.requests,
+        "Session",
+        lambda: fake_session,
+    )
+
+    with pytest.raises(RuntimeError, match="warmup failed"):
+        session_utils.create_nse_session(timeout=2.5)
+
+    assert fake_session.closed is True

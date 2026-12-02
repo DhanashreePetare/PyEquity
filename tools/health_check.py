@@ -158,9 +158,13 @@ def check_bulk_csv(body: bytes) -> Tuple[bool, str]:
 
 def check_bse(body: bytes) -> Tuple[bool, str]:
     payload = _json(body)
-    if isinstance(payload, dict) and "StockData" in payload:
-        return True, ""
-    return False, "no StockData field"
+    if not isinstance(payload, dict) or "StockData" not in payload:
+        return False, "no StockData field"
+
+    if payload["StockData"] is not None and not isinstance(payload["StockData"], list):
+        return False, "StockData is not a list or null"
+
+    return True, ""
 
 
 # ---------------------------------------------------------------------- probes
@@ -285,48 +289,106 @@ def run_checks(
     """Run the selected probes in order and return one result per probe (plus warm-ups)."""
     limiter = limiter if limiter is not None else RateLimiter(MIN_INTERVAL)
     results: List[Result] = []
-    chosen = [p for p in probes
-              if (selected is None or p.key in selected) and not (skipped and p.key in skipped)]
+    chosen = [
+        p for p in probes
+        if (selected is None or p.key in selected)
+        and not (skipped and p.key in skipped)
+    ]
 
     sessions: Dict[str, Any] = {}
     failed_sessions: Dict[str, str] = {}
-    for kind in ("generic", "symbol", "csv", "bse"):
-        if not any(p.session == kind for p in chosen):
-            continue
-        label = {"generic": "Session warm-up (homepage)", "symbol": "Session warm-up (quote page)"}.get(kind)
-        started = clock()
-        try:
-            if kind == "generic":
-                sessions[kind] = nse_session_factory()
-            elif kind == "symbol":
-                sessions[kind] = nse_session_factory(SYMBOL)
-            elif kind == "csv":
-                sessions[kind] = csv_session_factory()
-            else:
-                sessions[kind] = bse_session_factory()
-            if label:
-                results.append(Result("NSE", label, PASS, elapsed_ms=int((clock() - started) * 1000),
-                                      detail="session created"))
-        except Exception as exc:
-            status, detail = classify_exception(exc, timeout)
-            failed_sessions[kind] = detail
-            if label:
-                results.append(Result("NSE", label, status,
-                                      elapsed_ms=int((clock() - started) * 1000), detail=detail))
-            else:
-                group = next(p.group for p in chosen if p.session == kind)
-                results.append(Result(group, f"Session ({kind})", status, detail=detail))
 
-    for probe in probes:
-        if probe not in chosen:
-            why = "excluded by --skip" if skipped and probe.key in skipped else "not selected by --only"
-            results.append(Result(probe.group, probe.label, SKIPPED, detail=why))
-        elif probe.session in failed_sessions:
-            results.append(Result(probe.group, probe.label, SKIPPED, detail="session could not be created"))
-        else:
-            results.append(run_probe(probe, sessions[probe.session], limiter, timeout, clock))
+    try:
+        for kind in ("generic", "symbol", "csv", "bse"):
+            if not any(p.session == kind for p in chosen):
+                continue
+
+            label = {
+                "generic": "Session warm-up (homepage)",
+                "symbol": "Session warm-up (quote page)",
+            }.get(kind)
+
+            started = clock()
+
+            try:
+                if kind == "generic":
+                    sessions[kind] = nse_session_factory(timeout=timeout)
+                elif kind == "symbol":
+                    sessions[kind] = nse_session_factory(SYMBOL, timeout=timeout)
+                elif kind == "csv":
+                    sessions[kind] = csv_session_factory()
+                else:
+                    sessions[kind] = bse_session_factory()
+
+                if label:
+                    results.append(
+                        Result(
+                            "NSE",
+                            label,
+                            PASS,
+                            elapsed_ms=int((clock() - started) * 1000),
+                            detail="session created",
+                        )
+                    )
+
+            except Exception as exc:
+                status, detail = classify_exception(exc, timeout)
+                failed_sessions[kind] = detail
+
+                if label:
+                    results.append(
+                        Result(
+                            "NSE",
+                            label,
+                            status,
+                            elapsed_ms=int((clock() - started) * 1000),
+                            detail=detail,
+                        )
+                    )
+                else:
+                    group = next(p.group for p in chosen if p.session == kind)
+                    results.append(
+                        Result(group, f"Session ({kind})", status, detail=detail)
+                    )
+
+        for probe in probes:
+            if probe not in chosen:
+                why = (
+                    "excluded by --skip"
+                    if skipped and probe.key in skipped
+                    else "not selected by --only"
+                )
+                results.append(
+                    Result(probe.group, probe.label, SKIPPED, detail=why)
+                )
+            elif probe.session in failed_sessions:
+                results.append(
+                    Result(
+                        probe.group,
+                        probe.label,
+                        SKIPPED,
+                        detail="session could not be created",
+                    )
+                )
+            else:
+                results.append(
+                    run_probe(
+                        probe,
+                        sessions[probe.session],
+                        limiter,
+                        timeout,
+                        clock,
+                    )
+                )
+
+    finally:
+        for session in sessions.values():
+            try:
+                session.close()
+            except Exception:
+                pass
+
     return results
-
 
 # ------------------------------------------------------------------- reporting
 def exit_code(results: List[Result]) -> int:
