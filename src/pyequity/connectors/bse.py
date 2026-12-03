@@ -11,6 +11,8 @@ raises. An empty answer from BSE (for example an unknown scripcode) is not
 retried, because retrying cannot change it.
 """
 
+from __future__ import annotations
+
 import logging
 import time
 from datetime import datetime, timedelta

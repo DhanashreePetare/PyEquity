@@ -91,7 +91,7 @@ def main():
             save(name, small.encode("utf-8"), url, params, r.status_code,
                  f"SHRUNK from {len(r.content)} bytes: header + {HEADING_LINES_KEPT} heading "
                  f"lines + data lines of schemes {SCHEME} and {extra}; kept lines unchanged")
-            print(f"  OK    {name:52s} bytes={len(small.encode("utf-8")):7d} (from {len(r.content)})")
+            print(f"  OK    {name:52s} bytes={len(small.encode('utf-8')):7d} (from {len(r.content)})")
         except Exception as e:
             failures += 1
             print(f"  FAIL  {name}: {e}")
