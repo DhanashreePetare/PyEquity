@@ -1,6 +1,8 @@
 
 """Public API for historical equity prices with NSE-to-BSE fallback."""
 
+from __future__ import annotations
+
 import warnings
 
 import pandas as pd
