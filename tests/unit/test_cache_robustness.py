@@ -47,9 +47,9 @@ class FakeEquity:
         if len(days) == 0:
             return empty_frame("equity")
         n = len(days)
-        df = pd.DataFrame({"date": days, "open": 100.0 + days.dayofyear,
-                           "high": 101.5 + days.dayofyear, "low": 99.25 + days.dayofyear,
-                           "close": 100.1 + days.dayofyear, "volume": np.arange(n) + 1000,
+        df = pd.DataFrame({"date": days, "open": 100.0 + days.day_of_year,
+                           "high": 101.5 + days.day_of_year, "low": 99.25 + days.day_of_year,
+                           "close": 100.1 + days.day_of_year, "volume": np.arange(n) + 1000,
                            "trades": np.arange(n) + 10, "symbol": "RELIANCE", "source": "NSE"})
         return df.astype(EQUITY_SCHEMA)
 
@@ -360,3 +360,23 @@ def test_cache_folder_can_be_deleted_after_use(tmp_path, clock):
     get(d, FakeEquity(), "2025-01-01", "2025-01-31")
     shutil.rmtree(folder)                       # fails on Windows if a connection leaked
     assert not folder.exists()
+
+def test_connections_are_closed_even_when_the_database_cannot_be_opened(tmp_path, monkeypatch):
+    """A corrupt file makes the first statement fail; the connection must still be closed."""
+    opened = []
+    real = sqlite3.connect
+
+    def tracking(*a, **k):
+        con = real(*a, **k)
+        opened.append(con)
+        return con
+    monkeypatch.setattr(c.sqlite3, "connect", tracking)
+    (tmp_path / c.DB_NAME).write_bytes(b"this is not a sqlite database" * 100)
+    d = c.DiskCache(tmp_path, clock=Clock())
+    get(d, FakeEquity(), "2025-01-01", "2025-01-31")      # falls back to the fetcher
+    d.stats()
+    d.invalidate("equity")
+    assert not d._store.usable and opened
+    for con in opened:
+        with pytest.raises(sqlite3.ProgrammingError):
+            con.execute("select 1")

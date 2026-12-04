@@ -39,8 +39,8 @@ class FakeEquity:
             return empty_frame("equity")
         n = len(days)
         df = pd.DataFrame({
-            "date": days, "open": 100.0 + days.dayofyear, "high": 101.5 + days.dayofyear,
-            "low": 99.25 + days.dayofyear, "close": 100.1 + days.dayofyear + self.version / 10,
+            "date": days, "open": 100.0 + days.day_of_year, "high": 101.5 + days.day_of_year,
+            "low": 99.25 + days.day_of_year, "close": 100.1 + days.day_of_year + self.version / 10,
             "volume": np.arange(n) + 1000, "trades": np.arange(n) + 10,
             "symbol": self.symbol, "source": self.source})
         return df.astype(SCHEMAS["equity"])
@@ -149,7 +149,7 @@ def test_more_than_three_spans_use_one_hull_fetch_without_duplicates(dc):
     assert not out["date"].duplicated().any()
     assert dates(out) == dates(FakeEquity()("2025-01-01", "2025-01-15"))
     # the refreshed hull replaced the old island rows
-    assert (out["close"].round(3) == (100.1 + out["date"].dt.dayofyear + 0.2).round(3)).all()
+    assert (out["close"].round(3) == (100.1 + out["date"].dt.day_of_year + 0.2).round(3)).all()
     f.calls.clear()
     get(dc, f, "2025-01-01", "2025-01-15")
     assert f.calls == []

@@ -289,7 +289,11 @@ class CacheStore:
 
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.db_file), timeout=self.BUSY_TIMEOUT)
-        con.execute("PRAGMA journal_mode=WAL")
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+        except BaseException:
+            con.close()  # a corrupt or locked file must not leak the open connection
+            raise
         return con
 
     def _init(self) -> bool:
