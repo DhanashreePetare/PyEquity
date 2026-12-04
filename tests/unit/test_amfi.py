@@ -1,11 +1,10 @@
 """Offline tests for connectors/amfi.py (no network: requests.get is replaced)."""
 import logging
 
-import pandas as pd
 import pytest
 
 from pyequity.connectors import amfi
-from pyequity.schema import SCHEMAS, empty_frame
+from pyequity.schema import SCHEMAS
 
 NAV_COLS = list(SCHEMAS["nav"])
 
@@ -138,7 +137,8 @@ NAVALL_TEXT = "\n".join([
     "Open Ended Schemes(Children’s Fund)",
     "Axis Mutual Fund",
     "135762;INF846K01WO1;-;Axis Children's Fund;Direct Plan;Growth Option;31.0814;13-Nov-2026",
-    "119551;INF209KA12Z1;INF209KA13Z9;Aditya Birla Sun Life Banking & PSU Debt Fund;Direct Plan;IDCW-Re-investment;107.2765;13-Nov-2026",
+    "119551;INF209KA12Z1;INF209KA13Z9;Aditya Birla Sun Life Banking & PSU Debt Fund;"
+    "Direct Plan;IDCW-Re-investment;107.2765;13-Nov-2026",
 ])
 
 

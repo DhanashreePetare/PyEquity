@@ -1,5 +1,3 @@
-import sys
-import os
 import logging
 from datetime import datetime
 from pyequity.connectors.nse import fetch_nse_historical
@@ -126,9 +124,9 @@ if nse_rows > 0:
     expected_roughly = 120
     if nse_rows < expected_roughly:
         print(f"  ⚠️  WARNING — Expected ~{expected_roughly} rows for 6 months but got {nse_rows}")
-        print(f"  ⚠️  NSE may have a limit on rows per request — PAGINATION NEEDED")
+        print("  ⚠️  NSE may have a limit on rows per request — PAGINATION NEEDED")
     else:
-        print(f"  ✅ 6 month range works fine")
+        print("  ✅ 6 month range works fine")
 
 
 # ============================================================
@@ -144,9 +142,9 @@ if nse_rows_1y > 0:
     expected_1y = 240
     if nse_rows_1y < expected_1y:
         print(f"  ⚠️  WARNING — Expected ~{expected_1y} rows for 1 year but got {nse_rows_1y}")
-        print(f"  ⚠️  NSE IS LIMITING DATA — PAGINATION NEEDS TO BE BUILT")
+        print("  ⚠️  NSE IS LIMITING DATA — PAGINATION NEEDS TO BE BUILT")
     else:
-        print(f"  ✅ 1 year range works fine — no pagination needed")
+        print("  ✅ 1 year range works fine — no pagination needed")
 
 
 # ============================================================
@@ -183,13 +181,13 @@ df_bad = fetch_nse_historical("WRONGSYMBOL123", "2026-08-01", "2026-09-23")
 if df_bad.empty:
     print("  ✅ NSE correctly returned empty DataFrame for wrong symbol")
 else:
-    print(f"  ❌ NSE returned data for invalid symbol — something is wrong")
+    print("  ❌ NSE returned data for invalid symbol — something is wrong")
 
 df_bad_bse = fetch_bse_historical("999999", "2026-08-01", "2026-09-23")
 if df_bad_bse.empty:
     print("  ✅ BSE correctly returned empty DataFrame for wrong scripcode")
 else:
-    print(f"  ❌ BSE returned data for invalid scripcode — something is wrong")
+    print("  ❌ BSE returned data for invalid scripcode — something is wrong")
 
 
 # ============================================================
@@ -229,7 +227,7 @@ if not df_nse_r.empty and not df_bse_r.empty:
 
         big_diff = merged[merged["diff_pct"] > 1.0]
         if big_diff.empty:
-            print(f"  ✅ NSE and BSE prices are consistent (all within 1%)")
+            print("  ✅ NSE and BSE prices are consistent (all within 1%)")
         else:
             print(f"  ⚠️  {len(big_diff)} days with >1% price difference between NSE and BSE")
             print(big_diff[["date_only", "close_nse", "close_bse", "diff_pct"]].to_string(index=False))
@@ -245,9 +243,9 @@ if not df_1y.empty:
     print(f"  Rows fetched: {len(df_1y)}")
     print(f"  Date range:   {df_1y['date'].min().date()} to {df_1y['date'].max().date()}")
     if len(df_1y) > 200:
-        print(f"  ✅ Pagination working — got full year of data")
+        print("  ✅ Pagination working — got full year of data")
     else:
-        print(f"  ⚠️  Still limited — check chunk logic")
+        print("  ⚠️  Still limited — check chunk logic")
 else:
     print("  ❌ Failed")
 
@@ -315,7 +313,7 @@ if not df_fno_life.empty:
     if not big_gaps.empty:
         print(f"  ⚠️  {len(big_gaps)} gaps of >5 days found — possible missing data, investigate")
     else:
-        print(f"  ✅ No suspicious gaps — data looks continuous and complete")
+        print("  ✅ No suspicious gaps — data looks continuous and complete")
 else:
     print("  ❌ F&O fetch failed")
 
@@ -334,11 +332,11 @@ if idx_rows > 0:
     expected_roughly = 120  # indices trade every trading day, same as equities
     if idx_rows < expected_roughly:
         print(f"  ⚠️  WARNING — Expected ~{expected_roughly} rows for 6 months but got {idx_rows}")
-        print(f"  ⚠️  Indices endpoint appears to have the same NSE pagination cap")
-        print(f"  ⚠️  as the equity endpoint — indices.py NEEDS chunking logic added,")
-        print(f"  ⚠️  same pattern as _fetch_nse_chunk() in nse.py")
+        print("  ⚠️  Indices endpoint appears to have the same NSE pagination cap")
+        print("  ⚠️  as the equity endpoint — indices.py NEEDS chunking logic added,")
+        print("  ⚠️  same pattern as _fetch_nse_chunk() in nse.py")
     else:
-        print(f"  ✅ 6 month range works fine — no pagination needed")
+        print("  ✅ 6 month range works fine — no pagination needed")
 else:
     print("  ❌ Indices fetch failed")
 
@@ -357,9 +355,9 @@ if idx_rows_1y > 0:
     expected_1y = 240
     if idx_rows_1y < expected_1y:
         print(f"  ⚠️  WARNING — Expected ~{expected_1y} rows for 1 year but got {idx_rows_1y}")
-        print(f"  ⚠️  CONFIRMS pagination is needed in indices.py")
+        print("  ⚠️  CONFIRMS pagination is needed in indices.py")
     else:
-        print(f"  ✅ 1 year range works fine — no pagination needed")
+        print("  ✅ 1 year range works fine — no pagination needed")
 else:
     print("  ❌ Indices 1 year fetch failed")
 
@@ -389,10 +387,10 @@ if not df_old.empty:
     print(f"  Date range returned: {df_old['date'].min().date()} to {df_old['date'].max().date()}")
     print(f"  Years present in data: {sorted(actual_years)}")
     if 2018 in actual_years:
-        print(f"  ✅ Genuine old historical data confirmed — NOT limited to recent-only")
+        print("  ✅ Genuine old historical data confirmed — NOT limited to recent-only")
         print(df_old[["date","open","high","low","close","volume"]].head(5).to_string(index=False))
     else:
-        print(f"  ❌ Returned dates don't actually match 2018 — investigate silent fallback")
+        print("  ❌ Returned dates don't actually match 2018 — investigate silent fallback")
 else:
     print("  ❌ NSE returned nothing for 2018 — endpoint may only serve recent data")
     print("  ⚠️  If this fails, your friend's concern is confirmed valid for this endpoint")
@@ -435,8 +433,8 @@ if not df_sebi.empty:
     print(f"  ✅ SEBI — {len(df_sebi)} bulk deals across {unique_dates} distinct dates")
     print(f"     date range: {df_sebi['date'].min().date()} to {df_sebi['date'].max().date()}")
     if unique_dates <= 1:
-        print(f"  ⚠️  Only 1 distinct date returned for a 7-day request — check if this")
-        print(f"  ⚠️  week genuinely only had trading/deals on one day, or if capping persists")
+        print("  ⚠️  Only 1 distinct date returned for a 7-day request — check if this")
+        print("  ⚠️  week genuinely only had trading/deals on one day, or if capping persists")
     print(df_sebi.head(5).to_string(index=False))
 else:
     print("  ❌ SEBI fetch failed or returned no data")
@@ -454,8 +452,8 @@ if sebi_rows > 0:
     print(f"  ✅ SEBI 1 month — {sebi_rows} rows across {unique_dates_1m} distinct trading days")
     print(f"     date range: {df_sebi_1m['date'].min().date()} to {df_sebi_1m['date'].max().date()}")
     if df_sebi_1m["date"].max().date() < datetime.strptime("2026-09-24", "%Y-%m-%d").date():
-        print(f"  ⚠️  Data doesn't reach close to the end date — may still be losing recent days")
+        print("  ⚠️  Data doesn't reach close to the end date — may still be losing recent days")
     else:
-        print(f"  ✅ Data reaches close to the requested end date — looks complete")
+        print("  ✅ Data reaches close to the requested end date — looks complete")
 else:
     print("  ❌ SEBI 1 month fetch failed")
