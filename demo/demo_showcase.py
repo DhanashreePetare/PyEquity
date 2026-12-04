@@ -9,15 +9,12 @@ This is NOT a test file (see tests/test_connectors.py for that) —
 this is a presentation script. Output is intentionally clean and
 narrated for a live demo.
 
-SEBI Bulk Deals is not demonstrated here because NSE caps each 
+SEBI Bulk Deals is not demonstrated here because NSE caps each
 query at 70 records (documented in sebi.py).
 
 Run with:
     python demo_showcase.py
 """
-
-import sys
-import os
 
 from pyequity.connectors.nse import fetch_nse_historical
 from pyequity.connectors.bse import fetch_bse_historical
@@ -85,7 +82,7 @@ print(f"\n>> {len(df_old)} rows fetched")
 if not df_old.empty:
     years_found = sorted(df_old['date'].dt.year.unique())
     print(f">> Years present in returned data: {years_found}")
-    print(f">> Confirmed genuine 2018 data — matches Reliance's real pre-split price range")
+    print(">> Confirmed genuine 2018 data — matches Reliance's real pre-split price range")
 show_df(df_old)
 
 
@@ -100,7 +97,7 @@ print("a complete, gapless dataset for any requested range.")
 df_1y = fetch_nse_historical("RELIANCE", "2025-09-26", "2026-09-26")
 print(f"\n>> {len(df_1y)} trading days fetched for a full 1-year request")
 print(f">> Date range: {df_1y['date'].min().date()} to {df_1y['date'].max().date()}")
-print(f">> No missing chunks, no duplicate dates, sorted oldest to newest")
+print(">> No missing chunks, no duplicate dates, sorted oldest to newest")
 
 
 # ============================================================
@@ -142,8 +139,8 @@ if not nse_check.empty and not bse_check.empty:
         print(f">> Average % difference: {merged['diff_pct'].mean():.3f}%")
         print(f"\n>> CONCLUSION: NSE and BSE prices for RELIANCE agree within "
               f"{merged['diff_pct'].max():.2f}% across all {len(merged)} trading days.")
-        print(f">> This confirms the data pulled by both connectors is real,")
-        print(f">> accurate market data — not simulated or corrupted.\n")
+        print(">> This confirms the data pulled by both connectors is real,")
+        print(">> accurate market data — not simulated or corrupted.\n")
 
         print(merged[["date_only", "close_nse", "close_bse", "diff_pct"]].to_string(index=False))
 
