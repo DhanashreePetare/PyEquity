@@ -90,7 +90,7 @@ def _conform(df: pd.DataFrame) -> pd.DataFrame:
     """Return df with exactly the shared schema columns, order and dtypes."""
     df = df[_COLUMNS].copy()
     for column, dtype in SCHEMAS["index"].items():
-        df[column] = df[column].astype(dtype)
+        df[column] = df[column].astype(dtype)  # type: ignore[call-overload]  # pandas-stubs: dtype is a runtime str
     return df.reset_index(drop=True)
 
 
