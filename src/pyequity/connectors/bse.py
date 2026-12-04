@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime, timedelta
-from typing import Tuple
+from typing import Literal, Tuple, overload
 
 import pandas as pd
 import requests
@@ -37,7 +37,11 @@ _RETRY_DELAY = 2.0   # seconds, multiplied by the attempt number
 _CHUNK_DELAY = 1.0   # seconds between chunks, to be gentle on BSE
 
 _HEADERS = {
-    "User-Agent":      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36",
+    "User-Agent": (
+        "Mozilla/5.0 (Linux; Android 15; Pixel 9) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/153.0.0.0 Mobile Safari/537.36"
+    ),
     "Accept":          "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9",
     "Origin":          "https://www.bseindia.com",
@@ -170,6 +174,24 @@ def _request_chunk(
         logger.error("[BSE] Request failed for %s: %s", scripcode, exc)
         return empty_frame("equity"), "error"
 
+@overload
+def _chunk_with_retry(
+    scripcode: str,
+    from_date: str,
+    to_date: str,
+    *,
+    return_attempts: Literal[False] = False,
+) -> Tuple[pd.DataFrame, str]: ...
+
+
+@overload
+def _chunk_with_retry(
+    scripcode: str,
+    from_date: str,
+    to_date: str,
+    *,
+    return_attempts: Literal[True],
+) -> Tuple[pd.DataFrame, str, int]: ...
 
 def _chunk_with_retry(
     scripcode: str,

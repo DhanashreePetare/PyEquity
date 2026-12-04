@@ -8,6 +8,8 @@ import glob
 import sys
 import pandas as pd
 
+from pyequity.connectors.symbol_map import SYMBOL_TO_BSE as OLD
+
 NSE_SYMBOL, NSE_SERIES, NSE_ISIN = "SYMBOL", "SERIES", "ISIN NUMBER"
 BSE_CODE, BSE_ISIN = "FinInstrmId", "ISIN"
 
@@ -39,7 +41,6 @@ if len(amb):
 
 
 # Safety check: existing mappings must not silently change or disappear.
-from pyequity.connectors.symbol_map import SYMBOL_TO_BSE as OLD
 
 new = dict(zip(m["symbol"], m["code"]))
 

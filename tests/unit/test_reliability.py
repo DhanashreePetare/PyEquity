@@ -1,5 +1,6 @@
 """Offline tests for pyequity.reliability (fake clock, fake sleep, no network)."""
 import json
+from dataclasses import FrozenInstanceError
 import logging
 
 import pandas as pd
@@ -69,7 +70,7 @@ def test_outcome_flags():
 
 
 def test_outcome_is_immutable():
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         FetchOutcome(Status.OK).status = Status.FAILED
 
 

@@ -124,8 +124,8 @@ def test_official_other_schemes_in_file_are_not_mixed_in(monkeypatch):
     serve_amfi(monkeypatch)
     df = amfi.fetch_nav_official(SCHEME, "2026-09-15", "2026-09-23")
     text = read(HISTORY).decode("utf-8")
-    other_codes = {l.split(";")[0] for l in text.splitlines()
-                   if l.split(";")[0].isdigit() and l.split(";")[0] != str(SCHEME)}
+    other_codes = {line.split(";")[0] for line in text.splitlines()
+                   if line.split(";")[0].isdigit() and line.split(";")[0] != str(SCHEME)}
     assert other_codes, "fixture should contain other schemes"
     assert len(df) == 7
 
