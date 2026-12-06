@@ -37,7 +37,7 @@ import logging
 import time
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime, timedelta
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple, cast
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 import pandas as pd

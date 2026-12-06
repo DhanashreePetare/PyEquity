@@ -60,6 +60,8 @@ def _check_expiry(expiry: Union[str, _dt.date, None]) -> Optional[str]:
     if expiry is None:
         return None
     if isinstance(expiry, _dt.date):  # datetime and pandas Timestamp are dates too
+        if pd.isna(expiry):  # pd.NaT is a date subclass but has no calendar date
+            raise InvalidArgumentError(f"expiry must be a real date, got {expiry!r}")
         return expiry.strftime("%Y-%m-%d")
     parsed = _connector._parse_expiry(expiry) if isinstance(expiry, str) else None
     if parsed is None:
