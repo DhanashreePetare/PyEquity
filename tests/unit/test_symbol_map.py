@@ -33,3 +33,27 @@ def test_original_mappings_unchanged():
 
 def test_map_is_large():
     assert len(SYMBOL_TO_BSE) > 2000
+
+@pytest.mark.parametrize(
+    "symbol",
+    ["reliance", "RELIANCE", " Reliance ", "  reliance  "],
+)
+def test_lookup_normalizes_case_and_whitespace(symbol):
+    assert get_bse_code(symbol) == "500325"
+
+
+@pytest.mark.parametrize("symbol", ["", " ", "   "])
+def test_empty_or_whitespace_symbol_raises_value_error(symbol):
+    with pytest.raises(ValueError, match="non-empty string"):
+        get_bse_code(symbol)
+
+
+@pytest.mark.parametrize("symbol", [None, 123, 45.6, [], {}])
+def test_non_string_symbol_raises_value_error(symbol):
+    with pytest.raises(ValueError, match="non-empty string"):
+        get_bse_code(symbol)
+
+
+def test_unknown_symbol_error_contains_symbol():
+    with pytest.raises(ValueError, match="NOTASYMBOL"):
+        get_bse_code("NOTASYMBOL")

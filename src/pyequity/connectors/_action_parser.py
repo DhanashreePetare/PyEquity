@@ -27,7 +27,7 @@ The issue price is premium plus face value.
 """
 import math
 import re
-from typing import Dict, Iterable, List
+from typing import Dict, Iterable, List, cast
 
 # Fixed order of categories in the pipe-delimited output.
 CATEGORY_ORDER = (
@@ -196,14 +196,15 @@ def parse_action_detail(text: object) -> Dict[str, object]:
         problems.append("more than one ratio")
 
     def _bad(a: str, b: str) -> bool:
-        x, y = result[a], result[b]
+        # these fields start as float NaN and are only ever set from float()
+        x, y = cast(float, result[a]), cast(float, result[b])
         return not _is_nan(x) and not (x > 0 and y > 0)
 
     if _bad("bonus_new", "bonus_held"):
         problems.append("implausible bonus ratio")
     if _bad("rights_new", "rights_held"):
         problems.append("implausible rights ratio")
-    old, new = result["split_old_fv"], result["split_new_fv"]
+    old, new = cast(float, result["split_old_fv"]), cast(float, result["split_new_fv"])
     if not _is_nan(old) and not (old > new > 0):
         problems.append("split is not a forward split")
 

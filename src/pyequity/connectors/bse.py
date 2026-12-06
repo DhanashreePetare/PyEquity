@@ -11,16 +11,22 @@ raises. An empty answer from BSE (for example an unknown scripcode) is not
 retried, because retrying cannot change it.
 """
 
+from __future__ import annotations
+
 import logging
 import time
 from datetime import datetime, timedelta
-from typing import Tuple
+from typing import Literal, Tuple, overload
 
 import pandas as pd
 import requests
 
 from pyequity.connectors.symbol_map import get_bse_code
 from pyequity.schema import SCHEMAS, empty_frame
+from pyequity.reliability.outcome import FetchOutcome, Status
+from pyequity.reliability.rate_limiter import RateLimiter
+from pyequity.reliability.retry import retry_call
+from pyequity.reliability.session import SessionManager
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +37,11 @@ _RETRY_DELAY = 2.0   # seconds, multiplied by the attempt number
 _CHUNK_DELAY = 1.0   # seconds between chunks, to be gentle on BSE
 
 _HEADERS = {
-    "User-Agent":      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36",
+    "User-Agent": (
+        "Mozilla/5.0 (Linux; Android 15; Pixel 9) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/153.0.0.0 Mobile Safari/537.36"
+    ),
     "Accept":          "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9",
     "Origin":          "https://www.bseindia.com",
@@ -41,6 +51,22 @@ _HEADERS = {
     "sec-fetch-site":  "same-site",
 }
 
+def _create_bse_session(_key=None):
+    """Create a reusable BSE HTTP session."""
+    session = requests.Session()
+    session.headers.update(_HEADERS)
+    return session
+
+
+_BSE_SESSIONS = SessionManager(
+    lambda key: _create_bse_session(key),
+    sleep=time.sleep,
+)
+
+_BSE_RATE_LIMITER = RateLimiter(
+    min_interval=1.0,
+    sleep=time.sleep,
+)
 
 def _clean_number(value):
     """BSE sends numbers as strings with thousands separators."""
@@ -49,88 +75,165 @@ def _clean_number(value):
     return value
 
 
-def _request_chunk(scripcode: str, from_date: str, to_date: str
-                   ) -> Tuple[pd.DataFrame, str]:
-    """
-    Internal: one request to BSE.
+def _request_chunk_once(
+    session: requests.Session,
+    scripcode: str,
+    from_date: str,
+    to_date: str,
+) -> pd.DataFrame:
+    """Perform one BSE HTTP request. Exceptions are handled by retry_call."""
+    fmt_from = datetime.strptime(from_date, "%Y-%m-%d").strftime("%d/%m/%Y")
+    fmt_to = datetime.strptime(to_date, "%Y-%m-%d").strftime("%d/%m/%Y")
 
-    Args:
-        scripcode: BSE stock code, e.g. "500325".
-        from_date: YYYY-MM-DD.
-        to_date: YYYY-MM-DD.
+    url = (
+        "https://api.bseindia.com/BseIndiaAPI/api/StockpricesearchData/w"
+        f"?MonthDate={fmt_from}"
+        f"&YearDate={fmt_to}"
+        f"&pageType=0"
+        f"&Scode={scripcode}"
+        f"&Seg=C"
+        f"&rbType=D"
+        f"&SortOrder=true"
+    )
 
-    Returns:
-        (DataFrame, status). status is "ok", "empty" (BSE answered with no
-        rows) or "error" (the request or its parsing failed).
-    """
-    try:
-        fmt_from = datetime.strptime(from_date, "%Y-%m-%d").strftime("%d/%m/%Y")
-        fmt_to = datetime.strptime(to_date, "%Y-%m-%d").strftime("%d/%m/%Y")
+    response = session.get(url, timeout=30)
 
-        url = (
-            f"https://api.bseindia.com/BseIndiaAPI/api/StockpricesearchData/w"
-            f"?MonthDate={fmt_from}"
-            f"&YearDate={fmt_to}"
-            f"&pageType=0"
-            f"&Scode={scripcode}"
-            f"&Seg=C"
-            f"&rbType=D"
-            f"&SortOrder=true"
+    if response.status_code != 200:
+        raise requests.HTTPError(
+            f"BSE returned HTTP {response.status_code} for {scripcode}",
+            response=response,
         )
 
-        response = requests.get(url, headers=_HEADERS, timeout=30)
+    data = response.json()
+    if not isinstance(data, dict):
+        raise ValueError("BSE returned an invalid JSON payload")
 
-        if response.status_code != 200:
-            logger.error(f"[BSE] Error: status code {response.status_code} for {scripcode}")
-            return empty_frame("equity"), "error"
+    records = data.get("StockData")
+    if not records:
+        logger.warning("[BSE] No records found for scripcode %s", scripcode)
+        return empty_frame("equity")
 
-        data = response.json()
-        records = data.get("StockData")
+    df = pd.DataFrame(records)
+    df = df[
+        [
+            "RealDate", "qe_open", "qe_high", "qe_low", "qe_close",
+            "no_of_shrs", "no_trades",
+        ]
+    ].copy()
 
-        if not records:
-            logger.warning(f"[BSE] No records found for scripcode {scripcode}")
-            return empty_frame("equity"), "empty"
-
-        df = pd.DataFrame(records)
-        df = df[["RealDate", "qe_open", "qe_high", "qe_low", "qe_close",
-                 "no_of_shrs", "no_trades"]].copy()
-        df = df.rename(columns={
-            "RealDate":   "date",
-            "qe_open":    "open",
-            "qe_high":    "high",
-            "qe_low":     "low",
-            "qe_close":   "close",
+    df = df.rename(
+        columns={
+            "RealDate": "date",
+            "qe_open": "open",
+            "qe_high": "high",
+            "qe_low": "low",
+            "qe_close": "close",
             "no_of_shrs": "volume",
-            "no_trades":  "trades",
-        })
+            "no_trades": "trades",
+        }
+    )
 
-        df["date"] = pd.to_datetime(df["date"])
-        for col in ("open", "high", "low", "close"):
-            df[col] = df[col].apply(_clean_number).astype("float64")
-        for col in ("volume", "trades"):
-            df[col] = df[col].apply(_clean_number).astype("float64").astype("int64")
+    df["date"] = pd.to_datetime(df["date"])
 
-        df["symbol"] = data.get("scrip_id") or scripcode
-        df["source"] = "BSE"
-        df = df.sort_values("date").reset_index(drop=True)
+    for col in ("open", "high", "low", "close"):
+        df[col] = df[col].apply(_clean_number).astype("float64")
 
-        return df, "ok"
+    for col in ("volume", "trades"):
+        df[col] = (
+            df[col]
+            .apply(_clean_number)
+            .astype("float64")
+            .astype("int64")
+        )
 
-    except Exception as e:
-        logger.error(f"[BSE] Exception for {scripcode}: {e}")
+    df["symbol"] = data.get("scrip_id") or scripcode
+    df["source"] = "BSE"
+
+    return df.sort_values("date").reset_index(drop=True)
+
+
+def _request_chunk(
+    scripcode: str,
+    from_date: str,
+    to_date: str,
+) -> Tuple[pd.DataFrame, str]:
+    """Compatibility helper: make one request without retrying."""
+    session_outcome = _BSE_SESSIONS.get("bse")
+
+    if not session_outcome.ok:
+        logger.error("[BSE] Session creation failed: %s", session_outcome.reason)
         return empty_frame("equity"), "error"
 
+    try:
+        _BSE_RATE_LIMITER.wait("api.bseindia.com")
+        df = _request_chunk_once(
+            session_outcome.data, scripcode, from_date, to_date
+        )
+        return df, "empty" if df.empty else "ok"
+    except Exception as exc:
+        logger.error("[BSE] Request failed for %s: %s", scripcode, exc)
+        return empty_frame("equity"), "error"
 
-def _chunk_with_retry(scripcode: str, from_date: str, to_date: str
-                      ) -> Tuple[pd.DataFrame, str]:
-    """Internal: retry real failures a few times; never retry an empty answer."""
-    df, status = _request_chunk(scripcode, from_date, to_date)
-    for attempt in range(1, _ATTEMPTS):
-        if status != "error":
-            break
-        time.sleep(_RETRY_DELAY * attempt)
-        df, status = _request_chunk(scripcode, from_date, to_date)
-    return df, status
+@overload
+def _chunk_with_retry(
+    scripcode: str,
+    from_date: str,
+    to_date: str,
+    *,
+    return_attempts: Literal[False] = False,
+) -> Tuple[pd.DataFrame, str]: ...
+
+
+@overload
+def _chunk_with_retry(
+    scripcode: str,
+    from_date: str,
+    to_date: str,
+    *,
+    return_attempts: Literal[True],
+) -> Tuple[pd.DataFrame, str, int]: ...
+
+def _chunk_with_retry(
+    scripcode: str,
+    from_date: str,
+    to_date: str,
+    *,
+    return_attempts: bool = False,
+) -> Tuple[pd.DataFrame, str] | Tuple[pd.DataFrame, str, int]:
+    """Fetch one chunk with shared retry and session management."""
+    session_outcome = _BSE_SESSIONS.get("bse")
+
+    if not session_outcome.ok:
+        result = (empty_frame("equity"), "error", session_outcome.attempts)
+        return result if return_attempts else result[:2]
+
+    session = session_outcome.data
+
+    outcome = retry_call(
+        lambda: (
+            _BSE_RATE_LIMITER.wait("api.bseindia.com"),
+            _request_chunk_once(session, scripcode, from_date, to_date),
+        )[1],
+        max_attempts=_ATTEMPTS,
+        base_delay=_RETRY_DELAY,
+        label=f"BSE {scripcode} {from_date}..{to_date}",
+        is_empty=lambda df: df.empty,
+        sleep=time.sleep,
+    )
+
+    if outcome.ok:
+        result = (outcome.data, "ok", outcome.attempts)
+    elif outcome.empty:
+        result = (empty_frame("equity"), "empty", outcome.attempts)
+    else:
+        _BSE_SESSIONS.invalidate("bse")
+        logger.error(
+            "[BSE] Request failed for %s %s..%s: %s",
+            scripcode, from_date, to_date, outcome.reason,
+        )
+        result = (empty_frame("equity"), "error", outcome.attempts)
+
+    return result if return_attempts else result[:2]
 
 
 def _fetch_bse_chunk(scripcode: str, from_date: str, to_date: str) -> pd.DataFrame:
@@ -232,3 +335,97 @@ def fetch_bse_historical_by_symbol(symbol: str, from_date: str, to_date: str) ->
         logger.error(f"[BSE] {e}")
         return empty_frame("equity")
     return fetch_bse_historical(scripcode, from_date, to_date)
+
+
+def fetch_bse_historical_by_symbol_outcome(
+    symbol: str, from_date: str, to_date: str
+) -> FetchOutcome:
+    """Fetch BSE history by NSE symbol
+
+    Returns:
+        FetchOutcome containing the equity DataFrame, status, reason, and
+        actual request-attempt count.
+    """
+
+    try:
+        scripcode = get_bse_code(symbol)
+    except (ValueError, TypeError) as exc:
+        return FetchOutcome(Status.FAILED, reason=f"BSE mapping unavailable: {exc}")
+
+    try:
+        start = datetime.strptime(from_date, "%Y-%m-%d")
+        end = datetime.strptime(to_date, "%Y-%m-%d")
+    except (ValueError, TypeError) as exc:
+        return FetchOutcome(Status.FAILED, reason=f"Invalid dates: {exc}")
+
+    if start > end:
+        return FetchOutcome(Status.FAILED, reason="Start date is after end date")
+
+    chunks = []
+    saw_empty = False
+    attempts = 0
+    chunk_start = start
+
+    try:
+        while chunk_start <= end:
+            chunk_end = min(chunk_start + timedelta(days=_CHUNK_DAYS), end)
+            label = f"{chunk_start.date()}..{chunk_end.date()}"
+
+            df, status, chunk_attempts = _chunk_with_retry(
+                scripcode,
+                chunk_start.strftime("%Y-%m-%d"),
+                chunk_end.strftime("%Y-%m-%d"),
+                return_attempts=True,
+            )
+            attempts += chunk_attempts
+
+            if status == "error":
+                return FetchOutcome(
+                    Status.FAILED, reason=f"BSE request failed for {label}",
+                    attempts=attempts,
+                )
+
+            if len(df) >= BSE_ROW_CAP:
+                return FetchOutcome(
+                    Status.FAILED, reason=f"BSE row cap reached for {label}",
+                    attempts=attempts,
+                )
+
+            if status == "ok":
+                chunks.append(df)
+            else:
+                saw_empty = True
+
+            chunk_start = chunk_end + timedelta(days=1)
+            if chunk_start <= end:
+                time.sleep(_CHUNK_DELAY)
+
+    except Exception as exc:
+        return FetchOutcome(
+            Status.FAILED,
+            reason=f"BSE unexpected fetch error: {exc}",
+            attempts=attempts,
+        )
+
+    if not chunks:
+        return FetchOutcome(
+            Status.EMPTY if saw_empty else Status.FAILED,
+            empty_frame("equity"),
+            "" if saw_empty else "BSE returned no usable chunk result",
+            attempts,
+        )
+
+    try:
+        result = pd.concat(chunks, ignore_index=True)
+        result = result.drop_duplicates(subset=["date"])
+        result["symbol"] = str(symbol).strip().upper()
+        result["source"] = "BSE"
+        result = result.sort_values("date").reset_index(drop=True)
+        result = result[list(SCHEMAS["equity"])].astype(SCHEMAS["equity"])
+        return FetchOutcome(Status.OK, result, attempts=attempts)
+    except Exception as exc:
+        return FetchOutcome(
+            Status.FAILED,
+            reason=f"BSE response processing failed: {exc}",
+            attempts=attempts,
+        )

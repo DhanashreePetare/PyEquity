@@ -257,11 +257,12 @@ def rows_to_frame(payloads: List[str], dataset: str) -> pd.DataFrame:
     for i, (col, dtype) in enumerate(schema.items()):
         values = [r[i] for r in data]
         if dtype.startswith("datetime64"):
-            out[col] = pd.to_datetime(pd.Series(values), errors="coerce").astype(dtype)
+            # pandas-stubs only accepts literal dtype names; SCHEMAS holds plain str
+            out[col] = pd.to_datetime(pd.Series(values), errors="coerce").astype(dtype)  # type: ignore[call-overload]
         elif dtype == "object":
             out[col] = pd.Series(values, dtype="object")
         else:
-            out[col] = pd.Series(values).astype(dtype)
+            out[col] = pd.Series(values).astype(dtype)  # type: ignore[call-overload]  # see above
     return pd.DataFrame(out)
 
 
@@ -288,7 +289,11 @@ class CacheStore:
 
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.db_file), timeout=self.BUSY_TIMEOUT)
-        con.execute("PRAGMA journal_mode=WAL")
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+        except BaseException:
+            con.close()  # a corrupt or locked file must not leak the open connection
+            raise
         return con
 
     def _init(self) -> bool:
@@ -509,7 +514,8 @@ def _identity_matches(df: pd.DataFrame, dataset: str,
         try:
             dtype = schema[k]
             if dtype == "object":
-                ok = col.astype(str).str.strip().str.upper() == str(v).strip().upper()
+                # astype("str"), not astype(str): same result, but typed correctly on NumPy 1.x
+                ok = col.astype("str").str.strip().str.upper() == str(v).strip().upper()
             elif dtype.startswith("datetime64"):
                 ok = col == pd.Timestamp(v)
             else:

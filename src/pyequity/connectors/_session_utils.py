@@ -1,7 +1,7 @@
 import requests
 import time
 
-def create_nse_session(symbol=None):
+def create_nse_session(symbol=None, timeout=15):
     """
     Create and warm up an NSE session.
 
@@ -31,11 +31,19 @@ def create_nse_session(symbol=None):
         "Connection": "keep-alive"
     })
 
-    session.get("https://www.nseindia.com", timeout=15)
-    time.sleep(3)
+    try:
+        session.get("https://www.nseindia.com", timeout=timeout)
+        time.sleep(3)
 
-    if symbol:
-        session.get(f"https://www.nseindia.com/get-quote/equity/{symbol}", timeout=15)
-        time.sleep(2)
+        if symbol:
+            session.get(
+                f"https://www.nseindia.com/get-quote/equity/{symbol}",
+                timeout=timeout,
+            )
+            time.sleep(2)
 
-    return session
+        return session
+
+    except Exception:
+        session.close()
+        raise

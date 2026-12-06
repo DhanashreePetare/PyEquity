@@ -251,8 +251,14 @@ def fetch_bulk_deals_by_day(from_date: str, to_date: str) -> pd.DataFrame:
                 break
 
             limiter.wait("nseindia.com")
+            def fetch_day(
+                session: requests.Session = session_outcome.data,
+                date_format: str = fmt,
+            ) -> list:
+                return _get_bulk_records(session, date_format, date_format)
+
             outcome = retry_call(
-                lambda: _get_bulk_records(session_outcome.data, fmt, fmt),
+                fetch_day,
                 base_delay=2.0,
                 label=f"SEBI bulk deals {label}",
                 sleep=time.sleep,

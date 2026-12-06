@@ -209,8 +209,8 @@ def _parse_bound(value: Optional[str], name: str) -> Optional[pd.Timestamp]:
         return None
     try:
         return pd.Timestamp(datetime.strptime(value, "%Y-%m-%d"))
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be a YYYY-MM-DD string, got {value!r}")
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a YYYY-MM-DD string, got {value!r}") from exc
 
 
 def _coerce(series: pd.Series, dtype: str, label: str) -> pd.Series:
@@ -525,7 +525,8 @@ def validate(df: pd.DataFrame, dataset: str, *,
             add("warning", "nonpositive_quantity",
                 f"{n_q} row(s) have quantity <= 0 (a missing quantity is "
                 f"turned into 0 by normalize())", n_q)
-        deal = df["deal_type"].dropna().astype(str).str.strip().str.upper()
+        # astype("str"), not astype(str): same result, but typed correctly on NumPy 1.x (see mypy.ini)
+        deal = df["deal_type"].dropna().astype("str").str.strip().str.upper()
         odd = deal[~deal.isin(["BUY", "SELL"])]
         if not odd.empty:
             add("warning", "unexpected_deal_type",
@@ -533,7 +534,7 @@ def validate(df: pd.DataFrame, dataset: str, *,
                 f"e.g. {sorted(set(odd))[:3]}", len(odd))
 
     # gaps in continuous series
-    if dataset in GAP_DATASETS and not valid_dates.empty:
+    if dataset in GAP_DATASETS and keys is not None and not valid_dates.empty:
         group_cols = [c for c in keys if c != date_col]
         tmp = df.assign(**{date_col: dates}).dropna(subset=[date_col])
         tmp = tmp.sort_values(date_col, kind="mergesort")
