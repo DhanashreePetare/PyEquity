@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Unified, validated access to NSE, BSE, AMFI and SEBI data"
 readme = "README.md"
 requires-python = ">=3.9"
-dependencies = ["pandas>=1.5", "requests>=2.28"]
+dependencies = ["pandas>=2.0", "requests>=2.28"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

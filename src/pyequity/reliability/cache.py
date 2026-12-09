@@ -649,7 +649,7 @@ class DiskCache:
                 logger.warning("cache: %d %s row(s) have no date and are left out "
                                "of the cached result", undated, dataset)
             frame = frame[(frame[dcol] >= pd.Timestamp(span[0]))
-                          & (frame[dcol] < pd.Timestamp(span[1]) + pd.Timedelta(days=1))]
+                          & (frame[dcol] < pd.Timestamp(span[1]) + pd.Timedelta(1, "D"))]
             if frame.empty:
                 logger.info("cache: empty result for %s %s..%s, not recorded",
                             dataset, span[0], span[1])
