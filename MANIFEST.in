@@ -1,0 +1,4 @@
+include README.md
+include docs/api.md
+include docs/data-dictionary.md
+include docs/disclaimer.md

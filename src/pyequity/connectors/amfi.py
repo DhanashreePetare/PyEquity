@@ -54,7 +54,7 @@ HISTORY_URL = "https://portal.amfiindia.com/DownloadNAVHistoryReport_Po.aspx"
 _OFFICIAL_CHUNK_DAYS = 30
 
 _OFFICIAL_SOURCE = "AMFI_OFFICIAL"
-_HISTORY_REQUIRED = ("Scheme Code", "NAV Name", "Net Asset Value", "Date")
+_HISTORY_REQUIRED = ("Scheme Code", "Net Asset Value", "Date")
 _NAVALL_REQUIRED = ("Scheme Code", "Scheme Name", "Net Asset Value", "Date")
 _REQUEST_HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; PyEquity)"}
 
@@ -269,8 +269,17 @@ def _parse_official_history(text: str, scheme_code: int) -> Optional[Tuple[pd.Da
     if split is None:
         return None
     header, rows = split
+
+    name_column = (
+        "NAV Name" if "NAV Name" in header
+        else "Scheme Name" if "Scheme Name" in header
+        else None
+    )
+    if name_column is None:
+        return None
+
     i_code = header.index("Scheme Code")
-    i_name = header.index("NAV Name")
+    i_name = header.index(name_column)
     i_nav = header.index("Net Asset Value")
     i_date = header.index("Date")
 

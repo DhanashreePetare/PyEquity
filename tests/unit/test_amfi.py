@@ -167,6 +167,26 @@ def test_parse_history_column_order_does_not_matter():
     assert df["nav"].tolist() == [10.5] and name == "Some Fund"
 
 
+def test_parse_history_supports_scheme_name_header():
+    text = (
+        "Scheme Code;Scheme Name;Net Asset Value;Date\n"
+        "119551;Some Fund;10.5;15-Sep-2026"
+    )
+    df, bad, name = amfi._parse_official_history(text, 119551)
+
+    assert bad == 0
+    assert df["nav"].tolist() == [10.5]
+    assert name == "Some Fund"
+
+
+def test_parse_history_missing_name_column_returns_none():
+    text = (
+        "Scheme Code;Plan;Net Asset Value;Date\n"
+        "119551;Direct;10.5;15-Sep-2026"
+    )
+    assert amfi._parse_official_history(text, 119551) is None
+
+
 def test_parse_history_missing_required_header_returns_none():
     assert amfi._parse_official_history("Scheme Code;Foo;Bar\n1;2;3", 1) is None
 

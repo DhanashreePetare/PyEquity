@@ -1,162 +1,323 @@
 # PyEquity
 
-Unified Python access to Indian market data, returned as clean pandas DataFrames.
+**Unified Python access to Indian financial market data.**
 
-PyEquity reads publicly available data from NSE, BSE, AMFI and SEBI-mandated
-NSE disclosures and returns it in one consistent schema. Its aim is data you can
-check: incomplete results are flagged with warnings, never passed off as
-complete.
+PyEquity is a Python library that provides unified, validated access to publicly available Indian financial market data from the National Stock Exchange (NSE), Bombay Stock Exchange (BSE), Association of Mutual Funds in India (AMFI), and SEBI-mandated disclosures published through NSE.
 
-> **Research and education only.** PyEquity is not investment advice and not a
-> real-time or guaranteed data service. Read [docs/disclaimer.md](docs/disclaimer.md)
-> before relying on any output.
+It provides a consistent interface and structured pandas DataFrames across multiple data sources, with built-in validation, reliability mechanisms, caching, and fallback handling.
+
+PyEquity is intended for research, education, and data analysis. It does not provide investment advice or trading recommendations.
+
+---
 
 ## Features
 
-| Area | What you get | Source |
-|---|---|---|
-| Equity prices | Daily OHLCV for an NSE symbol, with automatic NSE-to-BSE fallback | NSE, BSE |
-| Indices | Daily index history (connector level, see [docs/api.md](docs/api.md)) | NSE |
-| Futures and options | Daily history per contract, list of live expiries | NSE |
-| Corporate actions | Dividends, bonuses, splits, rights, with ratios parsed into columns | NSE |
-| Price adjustment | Bonus and split adjustment of raw prices | computed locally |
-| Mutual funds | NAV history for an AMFI scheme code, with AMFI official-file fallback | mfapi.in, AMFI |
-| Bulk deals | Latest day complete; older days flagged when NSE truncates them | NSE |
+| Feature | Description |
+|---|---|
+| **Equity Market Data** | Historical equity prices from NSE, with BSE fallback support. |
+| **Index Data** | Historical data for NSE indices, including NIFTY 50. |
+| **Futures & Options** | Historical futures and options data, along with available expiry dates. |
+| **Corporate Actions** | Corporate action information, including dividends, bonuses, splits, rights issues, and other announcements. |
+| **Price Adjustments** | Adjusts historical equity prices for bonus issues and stock splits. |
+| **Mutual Fund NAV** | Historical NAV data using mfapi.in, with AMFI official data fallback. |
+| **Bulk Deals** | Bulk deal disclosures published through NSE. |
 
-Also built in: one schema per dataset ([data dictionary](docs/data-dictionary.md)),
-integrity checks (`validate`), automatic splitting of long date ranges so
-exchange row caps do not silently cut data, retries, and a local disk cache.
+### Built-in capabilities
+
+- **Unified Data Schema:** Consistent column structures and data types across datasets.
+- **Data Validation:** Schema enforcement, integrity checks, and data-quality warnings.
+- **Automatic Range Splitting:** Handles long historical requests to reduce data loss from source-imposed row limits.
+- **Fallback Mechanisms:** Uses alternative data sources when supported primary sources fail.
+- **Retry Handling:** Provides retry mechanisms for transient request failures.
+- **Local Caching:** SQLite-based caching to reduce repeated network requests.
+- **Logging and Warnings:** Makes fallback usage, incomplete results, and data-quality issues visible.
+
+---
 
 ## Requirements
 
-- Python 3.9 or newer (as declared in `pyproject.toml`)
-- `pandas` and `requests` (installed automatically)
-- Internet access. All data is fetched live from public servers.
+- Python 3.9 or later
+- pandas 2.0 or later
+- requests
+- Internet connectivity for retrieving live data
 
-The test suite was last run with Python 3.12 / pandas 3.0 and Python 3.13 /
-pandas 2.3. Older pandas versions down to the declared `pandas>=1.5` have not
-been tested.
+**Tested environment:** Python 3.13.2 with pandas 2.3.2.
+
+Other supported dependency combinations should be validated in their respective environments.
+
+---
 
 ## Installation
 
-PyEquity is not published on PyPI yet. Install from source:
+### Install from PyPI
 
+Once the package is published:
+
+```bash
+pip install pyequity
 ```
-git clone https://github.com/DhanashreePetare/PyEquity.git
+
+### Install from source
+
+```bash
+git clone https://github.com/PyEquity/PyEquity.git
+
 cd PyEquity
+
+pip install .
+```
+
+For development and testing:
+
+```bash
 pip install -e .
-```
-
-Check it works (no internet needed):
-
-```
 pip install pytest
 pytest
 ```
 
-## Quick start
+---
 
-Every public function takes dates as `"YYYY-MM-DD"` strings (or `date` /
-`datetime` objects).
+## Quick Start
+
+PyEquity provides separate modules for accessing different datasets.
+
+### 1. Equity Historical Data
 
 ```python
-from pyequity.api import stocks, mutual_funds, sebi, fno, actions
+from pyequity.api import stocks
 
-# Daily equity history. NSE first, BSE only if NSE fails.
-df = stocks.get_history("RELIANCE", "2026-09-15", "2026-09-23")
-print(df[["date", "open", "high", "low", "close", "volume", "source"]])
-print(df.attrs["source"], df.attrs["fallback_used"])
+df = stocks.get_history(
+    "RELIANCE",
+    "2026-09-15",
+    "2026-09-23"
+)
 
-# Mutual fund NAV for an AMFI scheme code
-nav = mutual_funds.get_nav(119551, "2026-09-15", "2026-09-23")
-
-# Corporate actions with parsed ratios
-acts = actions.get_actions("RELIANCE", "2024-01-01", "2024-12-31")
-
-# Futures history, and the expiries that are currently listed
-fut = fno.get_history("RELIANCE", "2026-08-26", "2026-09-25")
-expiries = fno.list_expiries("RELIANCE")
-
-# Bulk deals: no dates = complete list for the latest trading day
-latest = sebi.get_bulk_deals()
+print(df.head())
 ```
 
-### Adjusting prices for bonuses and splits
+By default, PyEquity attempts to retrieve data from NSE and uses BSE as a fallback if the NSE request fails.
 
-NSE prices are raw: a 1:1 bonus halves the price on the ex-date.
-`stocks.get_history` returns raw prices. To adjust, pass raw prices and the
-symbol's actions to `adjust_prices` once:
+You can also explicitly select a source:
+
+```python
+df = stocks.get_history(
+    "RELIANCE",
+    "2026-09-15",
+    "2026-09-23",
+    source="nse"
+)
+```
+
+### 2. Mutual Fund NAV Data
+
+```python
+from pyequity.api import mutual_funds
+
+nav = mutual_funds.get_nav(
+    119551,
+    "2026-09-15",
+    "2026-09-23"
+)
+
+print(nav.head())
+```
+
+The default source uses mfapi.in, with AMFI official files as a fallback when the primary source fails.
+
+### 3. Corporate Actions
+
+```python
+from pyequity.api import actions
+
+df = actions.get_actions(
+    "RELIANCE",
+    "2020-01-01",
+    "2026-06-30"
+)
+
+print(df.head())
+```
+
+### 4. Futures and Options
+
+```python
+from pyequity.api import fno
+
+futures = fno.get_history(
+    "RELIANCE",
+    "2026-08-26",
+    "2026-09-25"
+)
+
+print(futures.head())
+```
+
+To retrieve currently listed expiry dates:
+
+```python
+expiries = fno.list_expiries("RELIANCE")
+
+print(expiries)
+```
+
+### 5. Bulk Deals
+
+```python
+from pyequity.api import sebi
+
+deals = sebi.get_bulk_deals()
+
+print(deals.head())
+```
+
+For historical data within a specified date range:
+
+```python
+deals = sebi.get_bulk_deals(
+    "2026-09-14",
+    "2026-09-18"
+)
+```
+
+---
+
+## Price Adjustments
+
+PyEquity supports historical price adjustments for bonus issues and stock splits.
+
+The adjustment functionality is available through `pyequity.processing.adjust`.
 
 ```python
 from pyequity.api import stocks, actions
 from pyequity.processing.adjust import adjust_prices
 
-prices = stocks.get_history("RELIANCE", "2024-10-01", "2024-11-15", source="nse")
-acts = actions.get_actions("RELIANCE", "2024-01-01", "2024-12-31")
-adjusted = adjust_prices(prices, acts)
+prices = stocks.get_history(
+    "RELIANCE",
+    "2020-01-01",
+    "2026-06-30"
+)
+
+corporate_actions = actions.get_actions(
+    "RELIANCE",
+    "2020-01-01",
+    "2026-06-30"
+)
+
+adjusted_prices = adjust_prices(
+    prices,
+    corporate_actions
+)
+
+print(adjusted_prices.head())
 ```
 
-Only bonuses and splits are applied. Rights issues, demergers, mergers and
-dividends are not adjusted, and the function warns when a price-affecting
-action was skipped. See [docs/api.md](docs/api.md).
+**Important:** Adjustments currently cover bonus issues and stock splits. Other price-affecting corporate actions may be skipped with warnings. Always use raw prices as input and avoid adjusting the same data more than once.
 
-### Handling errors and warnings
+---
 
-The public API follows one policy:
+## Error Handling and Data Quality
 
-- Bad arguments raise `InvalidArgumentError` (a `ValueError`).
-- If no source could answer, `DataUnavailableError` is raised, because an
-  empty result there would be mistaken for "no data".
-- Data that is empty, incomplete or from a fallback source is returned **with a
-  warning** that says what is wrong.
+PyEquity distinguishes between invalid inputs, unavailable data, empty results, fallback usage, and incomplete datasets.
+
+The public API provides:
+
+- `InvalidArgumentError`
+- `DataUnavailableError`
+- `EmptyResultWarning`
+- `FallbackWarning`
+- `IncompleteDataWarning`
+- `DataQualityWarning`
+
+Warnings and metadata help users identify when a result is incomplete or has been retrieved through a fallback source.
+
+For stricter handling, Python warnings can be configured as errors:
 
 ```python
 import warnings
-from pyequity.api import stocks
-from pyequity.api._errors import (
-    DataUnavailableError, InvalidArgumentError, IncompleteDataWarning)
 
-try:
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", IncompleteDataWarning)  # make it strict
-        df = stocks.get_history("RELIANCE", "2026-09-01", "2026-09-30")
-except InvalidArgumentError as exc:
-    print("bad input:", exc)
-except DataUnavailableError as exc:
-    print("no source answered:", exc)
+from pyequity.api._errors import PyEquityWarning
+
+warnings.simplefilter("error", PyEquityWarning)
 ```
 
-Lower-level functions in `pyequity.connectors` never raise on normal failures.
-They log the problem and return an empty frame. The library is silent unless
-you enable logging:
+---
 
-```python
-import logging
-logging.basicConfig(level=logging.INFO)
+## Caching
+
+PyEquity uses a local SQLite cache for selected datasets:
+
+- Equity historical data
+- Futures and options historical data
+- Corporate actions
+
+The cache stores eligible raw data and avoids unnecessary repeated requests.
+
+Caching can be disabled using:
+
+```bash
+PYEQUITY_CACHE=off
 ```
 
-## Cache
+The cache directory can be configured through:
 
-Equity, F&O and corporate-action requests use a local SQLite cache so repeated
-or overlapping requests fetch only the missing dates. Only raw, complete,
-non-empty, settled data is stored (today is never stored). Set
-`PYEQUITY_CACHE=off` to disable it, or `PYEQUITY_CACHE_DIR` to choose the
-folder. Details in [docs/api.md](docs/api.md).
+```bash
+PYEQUITY_CACHE_DIR=/path/to/cache
+```
+
+Cache behavior and configuration are described in the API documentation.
+
+---
 
 ## Documentation
 
-- [API reference](docs/api.md): functions, parameters, return values, exceptions, warnings
-- [Data dictionary](docs/data-dictionary.md): every dataset, column and type
-- [Disclaimer and limitations](docs/disclaimer.md)
-- [Contributing](CONTRIBUTING.md)
-- Research notes: [docs/research/step1-findings.md](docs/research/step1-findings.md), [docs/design/fallback.md](docs/design/fallback.md)
+For detailed technical information, refer to:
 
-## Project status
+- [API Reference](https://github.com/PyEquity/PyEquity/blob/main/docs/api.md)
+- [Data Dictionary](https://github.com/PyEquity/PyEquity/blob/main/docs/data-dictionary.md)
+- [Disclaimer and Limitations](https://github.com/PyEquity/PyEquity/blob/main/docs/disclaimer.md)
 
-Version 0.1.0, pre-release. Not yet on PyPI. Public endpoints of NSE, BSE and
-AMFI can change without notice; `python tools/health_check.py` checks the
-endpoints PyEquity uses.
+---
 
-## License
+## Project Status
 
-No license file is present in the repository yet. Add one before publishing.
+**Version:** `0.1.0`
+
+PyEquity is preparing its initial public release.
+
+The project is under active development. Public data endpoints may change, and data availability and completeness depend on the respective source providers.
+
+For endpoint availability checks, run:
+
+```bash
+python tools/health_check.py
+```
+
+---
+
+## Disclaimer
+
+PyEquity is intended for research, educational, and analytical purposes only.
+
+It does not provide investment advice, trading signals, forecasts, or order placement.
+
+The library retrieves publicly available information from external data sources. Data may be delayed, incomplete, inaccurate, or unavailable. Users should independently verify information against official sources before relying on it.
+
+PyEquity should not be used as the sole basis for financial or investment decisions, or for real-time and latency-sensitive applications.
+
+Please read the [full disclaimer](https://github.com/PyEquity/PyEquity/blob/main/docs/disclaimer.md) before using the library.
+
+---
+
+## License and Usage
+
+PyEquity is distributed under a **proprietary, all-rights-reserved model** and is not an open-source project.
+
+The project maintainers intend to permit users to install and use the published package, while retaining control over modification, redistribution, sublicensing, and other reuse of the software.
+
+The precise permissions and restrictions are governed by the project's proprietary usage terms. No rights beyond those expressly granted by the applicable terms should be assumed.
+
+For licensing and permissions enquiries, contact the project maintainers.
+
+---
+
+**PyEquity — Structured access to Indian market data.**
