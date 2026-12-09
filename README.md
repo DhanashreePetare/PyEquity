@@ -54,7 +54,7 @@ Other supported dependency combinations should be validated in their respective 
 Once the package is published:
 
 ```bash
-pip install pyequity
+pip install pyequity-toolkit
 ```
 
 ### Install from source
