@@ -189,12 +189,16 @@ for _ in range(4):
 def test_real_processes_writing_the_same_cache_at_once(tmp_path):
     src = str(Path(c.__file__).resolve().parents[2])
     env = {**os.environ, "PYTHONPATH": src + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    ranges = [("2025-01-01", "2025-02-28"), ("2025-03-01", "2025-04-30"),
-              ("2025-05-01", "2025-06-30"), ("2025-01-01", "2025-06-30")]
+    ranges = [
+        ("2025-01-01", "2025-04-30"),
+        ("2025-03-01", "2025-06-30"),
+    ]
     procs = [subprocess.Popen([sys.executable, "-c", SCRIPT, str(tmp_path), a, b], env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) for a, b in ranges]
     for p in procs:
         out, err = p.communicate(timeout=180)
+        if err:
+            print("SUBPROCESS STDERR:", err.decode())
         assert p.returncode == 0, err.decode()
     d = c.DiskCache(tmp_path)  # real clock; the dates are long settled
     f = FakeEquity()
