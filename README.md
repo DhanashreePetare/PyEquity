@@ -75,6 +75,90 @@ pip install pytest
 pytest
 ```
 
+
+## Command-Line Interface
+
+PyEquity provides a command-line interface for downloading,
+exporting and analyzing historical stock market data.
+
+### Installation
+
+Install PyEquity with optional Excel and chart support:
+
+```bash
+pip install -e ".[excel,charts]"
+```
+
+### 1. Download Stock Data
+
+Download historical data for one company:
+
+```bash
+pyequity download RELIANCE \
+    --start 2025-01-01 \
+    --end 2025-12-31
+```
+
+Download multiple companies:
+
+```bash
+pyequity download RELIANCE TCS INFY HDFCBANK \
+    --start 2025-01-01 \
+    --end 2025-12-31
+```
+
+Data is saved as individual CSV files in the `data/` directory.
+
+### 2. Export Data
+
+Export downloaded data to JSON:
+
+```bash
+pyequity export data/RELIANCE.csv --format json
+```
+
+Export to Excel:
+
+```bash
+pyequity export data/RELIANCE.csv --format excel
+```
+
+Supported formats:
+- CSV
+- JSON
+- Excel
+
+### 3. Analyze Stock Data
+
+Generate a statistical summary:
+
+```bash
+pyequity analyze data/RELIANCE.csv
+```
+
+Generate a statistical summary and closing-price chart:
+
+```bash
+pyequity analyze data/RELIANCE.csv --plot
+```
+
+The chart is saved as a PNG image.
+
+Users can also specify a custom chart location:
+
+```bash
+pyequity analyze data/RELIANCE.csv \
+    --plot reports/reliance.png
+```
+
+The analysis includes:
+- Average closing price
+- Highest and lowest closing prices
+- First and last closing prices
+- Absolute price change
+- Overall percentage change
+- Average daily return
+
 ---
 
 ## Quick Start

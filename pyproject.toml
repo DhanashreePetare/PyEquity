@@ -10,6 +10,13 @@ readme = "README.md"
 requires-python = ">=3.9"
 dependencies = ["pandas>=2.0", "requests>=2.28"]
 
+[project.optional-dependencies]
+excel = ["openpyxl>=3.1"]
+charts = ["matplotlib>=3.7"]
+
+[project.scripts]
+pyequity = "pyequity.cli.main:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

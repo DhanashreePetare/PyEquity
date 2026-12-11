@@ -8,3 +8,12 @@ tests/live/temp.py
 generated_map.txt
 microbugs.txt
 dist/
+pyequity-demo/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
