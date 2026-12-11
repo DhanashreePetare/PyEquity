@@ -33,7 +33,9 @@ Rules for ``adjust_prices``
   happened yet in the data); they are logged.
 * Open, high, low, close are multiplied (not rounded). Volume is divided by the
   same factor and rounded with ``np.rint`` (half to even), so price x volume is
-  preserved. Every equity-schema column present is returned in its schema
+  preserved. The factor is a float64, so when the exact quotient is a tie
+  (x.5) the result can land one share on either side of exact half-to-even
+  rounding; it is never further off. Every equity-schema column present is returned in its schema
   dtype (``trades`` as int64, ``symbol`` and ``source`` as object) with its
   values unchanged; a ``trades`` value that cannot convert exactly (missing,
   fractional, non-numeric) makes the call fail safe. Extra columns and the

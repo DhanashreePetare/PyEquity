@@ -585,3 +585,9 @@ def test_integrity_errors_are_warned_and_rows_are_kept(monkeypatch):
         df = api.get_history("RELIANCE", "2026-01-01", "2026-01-30")
     assert len(df) == len(JAN)  # reported, never silently dropped
     assert (df["high"] < df["low"]).sum() == 1
+
+
+def test_expiry_nat_is_an_invalid_argument_not_a_raw_error():
+    """pd.NaT is a date subclass; it must not leak NaTType's strftime ValueError."""
+    with pytest.raises(InvalidArgumentError, match="expiry"):
+        api.get_history("RELIANCE", "2026-01-01", "2026-01-31", expiry=pd.NaT)

@@ -142,3 +142,64 @@ def test_a_payload_that_breaks_parsing_is_an_error_not_an_exception(server, capl
     assert any("could not parse records" in m and "OverflowError" in m
                for m in errors(caplog)), errors(caplog)
     assert len(server.history_calls()) == 1                    # an error chunk is not retried or split
+
+
+# ---- remaining defensive branches (offline, no fake NSE server needed) ------------
+
+def _chunk(status, frame=None, detail="detail", name_fallbacks=0):
+    from pyequity.schema import empty_frame
+    return indices._ChunkResult(status, empty_frame("index") if frame is None else frame,
+                                detail, name_fallbacks=name_fallbacks)
+
+
+def _one_row():
+    import pandas as pd
+    row = {"date": pd.Timestamp("2026-03-02"), "index_name": "NIFTY 50", "open": 1.0, "high": 2.0,
+           "low": 0.5, "close": 1.5, "volume": 7, "source": "NSE"}
+    return pd.DataFrame([row]).astype(SCHEMAS["index"])
+
+
+@pytest.mark.parametrize("status,needle", [("error", "Chunk fetch error"),
+                                           ("capped", "row cap")])
+def test_failed_or_capped_chunk_is_logged_as_an_error_and_returns_nothing(
+        monkeypatch, caplog, status, needle):
+    monkeypatch.setattr(indices, "_request_chunk", lambda *a, **k: _chunk(status, detail="why"))
+    with caplog.at_level(logging.ERROR, logger=LOGGER):
+        out = indices._fetch_indices_chunk(object(), "NIFTY 50", START, END)
+    assert out.empty and list(out.columns) == list(SCHEMAS["index"])
+    assert any(needle in r.getMessage() and "why" in r.getMessage() for r in caplog.records)
+
+
+def test_records_without_an_index_name_are_logged_but_kept(monkeypatch, caplog):
+    monkeypatch.setattr(indices, "_request_chunk",
+                        lambda *a, **k: _chunk("ok", _one_row(), name_fallbacks=3))
+    with caplog.at_level(logging.WARNING, logger=LOGGER):
+        out = indices._fetch_indices_chunk(object(), "NIFTY 50", START, END)
+    assert len(out) == 1
+    assert any("EOD_INDEX_NAME" in r.getMessage() and "3" in r.getMessage()
+               for r in caplog.records)
+
+
+@pytest.mark.parametrize("stn", [
+    [["NIFTY 50", "NIFTY 50"], ["BROKEN"]],            # one entry has the wrong length
+    [["NIFTY 50", "NIFTY 50"], [1, 2]],                # one entry is not strings
+    [["NIFTY 50", "NIFTY 50"], "oops"],                # one entry is not a pair at all
+])
+def test_one_malformed_name_entry_discards_the_whole_list_and_is_not_cached(
+        monkeypatch, caplog, stn):
+    monkeypatch.setattr(indices, "_INDEX_NAME_PAIRS", None)
+    monkeypatch.setattr(indices, "_get_json", lambda *a, **k: ({"stn": stn}, ""))
+    with caplog.at_level(logging.WARNING, logger=LOGGER):
+        assert indices._load_index_names(object()) is None
+    assert indices._INDEX_NAME_PAIRS is None            # a bad answer is never remembered
+    assert any("unexpected shape" in r.getMessage() for r in caplog.records)
+
+
+def test_list_indices_drops_duplicate_long_names_ignoring_case(monkeypatch):
+    monkeypatch.setattr(indices, "_INDEX_NAME_PAIRS", [
+        ("NIFTY FIN SERVICE", "NIFTY FINANCIAL SERVICES"),
+        ("FINNIFTY", "Nifty Financial Services"),       # same index, different alias and case
+        ("NIFTY 50", "NIFTY 50"),
+        ("SECURITIES IN F&O", "Securities in F&O"),     # not an index
+    ])
+    assert indices.list_indices() == ["NIFTY FINANCIAL SERVICES", "NIFTY 50"]
